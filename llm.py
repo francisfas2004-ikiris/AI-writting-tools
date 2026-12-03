@@ -16,7 +16,7 @@ def get_client():
 
     api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
-        raise RuntimeError("GROQ_API_KEY is missing. Copy .env.example to .env and add your key.")
+        raise RuntimeError("GROQ_API_KEY is missing. Add it as an environment secret.")
 
     return Groq(api_key=api_key)
 
@@ -26,9 +26,10 @@ def generate(prompt: str, temperature: float = 0.7, max_tokens: int = 1200) -> s
     if not prompt or not prompt.strip():
         raise ValueError("Please provide text.")
 
+    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
     client = get_client()
     response = client.chat.completions.create(
-        model="llama-3.1-8b-instant",
+        model=model,
         messages=[
             {"role": "system", "content": "You are a precise writing assistant. Preserve meaning and facts."},
             {"role": "user", "content": prompt},
