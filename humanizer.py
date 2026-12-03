@@ -17,7 +17,7 @@ def humanize(text: str, intensity: str = "Medium") -> str:
     }.get(intensity, "Use natural, varied prose.")
 
     prompt = f'''Improve this text so it reads as clear, natural human writing.
-{text_instruction if False else instruction}
+{instruction}
 Preserve the original meaning and facts. Do not invent information.
 Avoid clichés and formal AI phrases such as: {", ".join(AI_PHRASES)}.
 Keep essential technical terms. Return only the rewritten text.

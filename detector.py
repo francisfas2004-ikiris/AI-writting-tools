@@ -14,22 +14,59 @@ def get_detector():
     return tokenizer, model
 
 
-def detect_ai(text: str):
-    if not text or not text.strip():
-        raise ValueError("Enter text to analyze.")
+def _is_ai_label(label, label_index: int) -> bool:
+    label = str(label).strip().lower()
+    return (
+        label in {"label_1", "1"}
+        or "fake" in label
+        or "machine" in label
+        or (not label and label_index == 1)
+    )
 
-    try:
-        import torch
-        tokenizer, model = get_detector()
-        inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=512)
-        model.eval()
-        with torch.no_grad():
-            logits = model(**inputs).logits
-            probabilities = torch.softmax(logits, dim=-1)[0]
-        ai_probability = float(probabilities[1].item())
-        return {
-            "AI-generated likelihood": f"{ai_probability:.1%}",
-            "Human-written likelihood": f"{1 - ai_probability:.1%}",
-        }
-    except Exception as exc:
-        raise RuntimeError(f"AI detector could not run: {exc}") from exc
+
+def ai_probability(text: str) -> float:
+    """Return the mean AI-generated likelihood across 500-character windows (0–100)."""
+    if not text or not text.strip():
+        return 0.0
+
+    import torch
+
+    tokenizer, model = get_detector()
+    model.eval()
+    scores = []
+    id2label = getattr(model.config, "id2label", {}) or {}
+
+    for start in range(0, len(text), 500):
+        window = text[start:start + 500]
+        if not window.strip():
+            continue
+
+        try:
+            inputs = tokenizer(window, return_tensors="pt", truncation=True, max_length=512)
+            with torch.no_grad():
+                logits = model(**inputs).logits[0]
+                probabilities = torch.softmax(logits, dim=-1)
+
+            predicted_index = int(torch.argmax(probabilities).item())
+            label = id2label.get(predicted_index, id2label.get(str(predicted_index), f"LABEL_{predicted_index}"))
+            confidence = float(probabilities[predicted_index].item())
+            window_ai_probability = (
+                confidence if _is_ai_label(label, predicted_index) else 1.0 - confidence
+            )
+            scores.append(window_ai_probability)
+        except Exception:
+            # A malformed or otherwise failed window should not prevent scoring the rest.
+            continue
+
+    if not scores:
+        return 0.0
+    return round(sum(scores) / len(scores) * 100.0, 1)
+
+
+def detect_ai(text: str):
+    """Return AI and human likelihoods in the format used by the Gradio UI."""
+    ai_score = ai_probability(text)
+    return {
+        "AI-generated likelihood": f"{ai_score:.1f}%",
+        "Human-written likelihood": f"{100.0 - ai_score:.1f}%",
+    }
