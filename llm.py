@@ -28,7 +28,7 @@ def generate(prompt: str, temperature: float = 0.7, max_tokens: int = 1200) -> s
 
     client = get_client()
     response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
+        model="llama-3.1-8b-instant",
         messages=[
             {"role": "system", "content": "You are a precise writing assistant. Preserve meaning and facts."},
             {"role": "user", "content": prompt},
