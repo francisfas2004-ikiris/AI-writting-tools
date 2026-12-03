@@ -1,27 +1,50 @@
-from transformers import pipeline
+from functools import lru_cache
 
-_detector = pipeline("text-classification",
-                     model="openai-community/roberta-base-openai-detector")
+
+@lru_cache(maxsize=1)
+def _get_detector():
+    try:
+        from transformers import pipeline
+    except ImportError as exc:
+        raise RuntimeError(
+            "Transformers is not installed. Run: pip install -r requirements.txt"
+        ) from exc
+
+    return pipeline(
+        "text-classification",
+        model="openai-community/roberta-base-openai-detector",
+    )
+
 
 def ai_probability(text: str) -> float:
-    """
-    Return estimated probability (0-100) that text is AI-generated.
-    Label mapping for roberta-base-openai-detector:
-    LABEL_0 = real (human), LABEL_1 = fake (AI).
-    """
-    if not text.strip():
+    """Estimate AI-generated likelihood across 500-character windows (0–100)."""
+    if not text or not text.strip():
         return 0.0
-    window = 500
-    chunks = [text[i:i + window] for i in range(0, len(text), window)]
+
+    detector = _get_detector()
     scores = []
-    for chunk in chunks:
+    for start in range(0, len(text), 500):
+        chunk = text[start:start + 500]
+        if not chunk.strip():
+            continue
         try:
-            result = _detector(chunk[:1000])[0]
-            label, conf = result["label"], result["score"]
-            if label in ("LABEL_1", "1", "fake", "machine", "Fake"):
-                scores.append(conf)
+            result = detector(chunk[:1000])[0]
+            label = str(result["label"]).strip().lower()
+            confidence = float(result["score"])
+            if label in {"label_1", "1", "fake", "machine"}:
+                scores.append(confidence)
             else:
-                scores.append(1 - conf)
+                scores.append(1.0 - confidence)
         except Exception:
             continue
-    return round(sum(scores) / len(scores) * 100, 1) if scores else 0.0
+
+    return round(sum(scores) / len(scores) * 100.0, 1) if scores else 0.0
+
+
+def detect_ai(text: str) -> dict[str, str]:
+    """Return AI and human likelihoods for the Gradio UI."""
+    score = ai_probability(text)
+    return {
+        "AI-generated likelihood": f"{score:.1f}%",
+        "Human-written likelihood": f"{100.0 - score:.1f}%",
+    }
