@@ -1,3 +1,14 @@
+---
+title: AI Writing Tools
+emoji: ✍️
+colorFrom: blue
+colorTo: purple
+sdk: gradio
+sdk_version: 5.0.0
+app_file: app.py
+python_version: 3.11
+---
+
 # AI Writing Tools
 
 A small Python 3.11+ Gradio application containing:
@@ -46,4 +57,4 @@ The first model runs may download several hundred megabytes of model data.
 
 ## Security
 
-Never commit `.env`. Groq calls require an active API key and network access.
+Never commit `.env`. Groq calls require an active API key and network access. For Hugging Face Spaces, add `GROQ_API_KEY` under the Space's Settings → Variables and secrets as a secret.
